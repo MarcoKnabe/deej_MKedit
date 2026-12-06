@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=deej
+GenericName=Hardware Volume Mixer
+Comment=Control app volumes with physical sliders via Arduino
+Exec=deej
+Icon=deej
+Terminal=false
+Categories=AudioVideo;Audio;Mixer;
+Keywords=volume;mixer;arduino;slider;
+StartupNotify=false

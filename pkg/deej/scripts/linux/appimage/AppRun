@@ -1,0 +1,17 @@
+#!/bin/sh
+# deej AppImage entry point.
+# deej reads config.yaml and writes logs/ relative to its working directory,
+# so run it from a per-user config directory and seed a default config on first launch.
+
+HERE="$(dirname "$(readlink -f "$0")")"
+DEEJ_CONFIG_DIR="${DEEJ_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/deej}"
+
+mkdir -p "$DEEJ_CONFIG_DIR" || exit 1
+
+if [ ! -f "$DEEJ_CONFIG_DIR/config.yaml" ]; then
+    cp "$HERE/usr/share/deej/config.default.yaml" "$DEEJ_CONFIG_DIR/config.yaml"
+    chmod u+w "$DEEJ_CONFIG_DIR/config.yaml"
+fi
+
+cd "$DEEJ_CONFIG_DIR" || exit 1
+exec "$HERE/usr/bin/deej" "$@"
