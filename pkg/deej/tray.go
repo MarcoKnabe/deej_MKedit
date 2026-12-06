@@ -72,8 +72,9 @@ func (d *Deej) initializeTray(onDone func()) {
 			}
 		}()
 
-		// actually start the main runtime
-		onDone()
+		// actually start the main runtime. this must not block: the tray only serves its menu
+		// (e.g. on right-click) once onReady has returned
+		go onDone()
 	}
 
 	onExit := func() {

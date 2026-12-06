@@ -190,10 +190,11 @@ func (d *Deej) stop() error {
 
 	util.StopCurrentWindowTracking()
 
-	d.stopTray()
-
-	// attempt to sync on exit - this won't necessarily work but can't harm
+	// attempt to sync on exit - this won't necessarily work but can't harm.
+	// do it before stopping the tray: once the tray exits, main returns and the process may end
 	d.logger.Sync()
+
+	d.stopTray()
 
 	return nil
 }
