@@ -1,7 +1,7 @@
 package deej
 
 import (
-	"github.com/getlantern/systray"
+	"fyne.io/systray"
 
 	"github.com/omriharel/deej/pkg/deej/icon"
 	"github.com/omriharel/deej/pkg/deej/util"
@@ -13,15 +13,20 @@ func (d *Deej) initializeTray(onDone func()) {
 	onReady := func() {
 		logger.Debug("Tray instance ready")
 
-		systray.SetTemplateIcon(icon.DeejLogo, icon.DeejLogo)
+		logoIcon, editConfigIcon, refreshSessionsIcon := icon.DeejLogo, icon.EditConfig, icon.RefreshSessions
+		if util.Linux() {
+			logoIcon, editConfigIcon, refreshSessionsIcon = icon.DeejLogoPNG, icon.EditConfigPNG, icon.RefreshSessionsPNG
+		}
+
+		systray.SetTemplateIcon(logoIcon, logoIcon)
 		systray.SetTitle("deej")
 		systray.SetTooltip("deej")
 
 		editConfig := systray.AddMenuItem("Edit configuration", "Open config file with notepad")
-		editConfig.SetIcon(icon.EditConfig)
+		editConfig.SetIcon(editConfigIcon)
 
 		refreshSessions := systray.AddMenuItem("Re-scan audio sessions", "Manually refresh audio sessions if something's stuck")
-		refreshSessions.SetIcon(icon.RefreshSessions)
+		refreshSessions.SetIcon(refreshSessionsIcon)
 
 		if d.version != "" {
 			systray.AddSeparator()
@@ -49,7 +54,7 @@ func (d *Deej) initializeTray(onDone func()) {
 
 					editor := "notepad.exe"
 					if util.Linux() {
-						editor = "gedit"
+						editor = "xdg-open"
 					}
 
 					if err := util.OpenExternal(logger, editor, userConfigFilepath); err != nil {

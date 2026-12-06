@@ -35,7 +35,12 @@ func NewToastNotifier(logger *zap.SugaredLogger) (*ToastNotifier, error) {
 func (tn *ToastNotifier) Notify(title string, message string) {
 
 	// we need to unpack deej.ico somewhere to remain portable. we already have it as bytes so it should be fine
-	appIconPath := filepath.Join(os.TempDir(), "deej.ico")
+	appIconName, appIconData := "deej.ico", icon.DeejLogo
+	if util.Linux() {
+		appIconName, appIconData = "deej.png", icon.DeejLogoPNG
+	}
+
+	appIconPath := filepath.Join(os.TempDir(), appIconName)
 
 	if !util.FileExists(appIconPath) {
 		tn.logger.Debugw("Deej icon file missing, creating", "path", appIconPath)
@@ -45,7 +50,7 @@ func (tn *ToastNotifier) Notify(title string, message string) {
 			tn.logger.Errorw("Failed to create toast notification icon", "error", err)
 		}
 
-		if _, err = f.Write(icon.DeejLogo); err != nil {
+		if _, err = f.Write(appIconData); err != nil {
 			tn.logger.Errorw("Failed to write toast notification icon", "error", err)
 		}
 
