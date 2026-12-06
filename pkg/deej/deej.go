@@ -3,7 +3,6 @@
 package deej
 
 import (
-	"errors"
 	"fmt"
 	"os"
 
@@ -146,24 +145,14 @@ func (d *Deej) run() {
 		if err := d.serial.Start(); err != nil {
 			d.logger.Warnw("Failed to start first-time serial connection", "error", err)
 
-			// If the port is busy, that's because something else is connected - notify and quit
-			if errors.Is(err, os.ErrPermission) {
-				d.logger.Warnw("Serial port seems busy, notifying user and closing",
-					"comPort", d.config.ConnectionInfo.COMPort)
+			// if we can explain the failure (missing port, no permission, port in use), notify and quit
+			port := d.config.ConnectionInfo.COMPort
+			if title, message, ok := describeSerialOpenError(port, err); ok {
+				d.logger.Warnw("Can't open serial port, notifying user and closing",
+					"comPort", port,
+					"reason", message)
 
-				d.notifier.Notify(fmt.Sprintf("Can't connect to %s!", d.config.ConnectionInfo.COMPort),
-					"This serial port is busy, make sure to close any serial monitor or other deej instance.")
-
-				d.signalStop()
-
-				// also notify if the COM port they gave isn't found, maybe their config is wrong
-			} else if errors.Is(err, os.ErrNotExist) {
-				d.logger.Warnw("Provided COM port seems wrong, notifying user and closing",
-					"comPort", d.config.ConnectionInfo.COMPort)
-
-				d.notifier.Notify(fmt.Sprintf("Can't connect to %s!", d.config.ConnectionInfo.COMPort),
-					"This serial port doesn't exist, check your configuration and make sure it's set correctly.")
-
+				d.notifier.Notify(title, message)
 				d.signalStop()
 			}
 		}

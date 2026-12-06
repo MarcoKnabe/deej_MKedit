@@ -99,9 +99,17 @@ func (sio *SerialIO) Start() error {
 	sio.conn, err = serial.Open(sio.connOptions)
 	if err != nil {
 
-		// might need a user notification here, TBD
 		sio.logger.Warnw("Failed to open serial connection", "error", err)
 		return fmt.Errorf("open serial connection: %w", err)
+	}
+
+	if err := lockSerialPort(sio.conn); err != nil {
+		sio.logger.Warnw("Failed to lock serial port for exclusive access", "error", err)
+
+		sio.conn.Close()
+		sio.conn = nil
+
+		return fmt.Errorf("lock serial port: %w", err)
 	}
 
 	namedLogger := sio.logger.Named(strings.ToLower(sio.connOptions.PortName))
@@ -178,6 +186,10 @@ func (sio *SerialIO) setupOnConfigReload() {
 
 					if err := sio.Start(); err != nil {
 						sio.logger.Warnw("Failed to renew connection after parameter change", "error", err)
+
+						if title, message, ok := describeSerialOpenError(sio.connOptions.PortName, err); ok {
+							sio.deej.notifier.Notify(title, message)
+						}
 					} else {
 						sio.logger.Debug("Renewed connection successfully")
 					}
