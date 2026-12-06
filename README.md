@@ -17,7 +17,7 @@ deej is an **open-source hardware volume mixer** for Windows and Linux PCs. It l
 
 deej consists of a [lightweight desktop client](#features) written in Go, and an Arduino-based hardware setup that's simple and cheap to build. [**Check out some versions built by members of our community!**](./community.md)
 
-**[Download the latest release](https://github.com/omriharel/deej/releases/latest) | [Video demonstration](https://youtu.be/VoByJ4USMr8) | [Build video by Tech Always](https://youtu.be/x2yXbFiiAeI)**
+**[Download the latest upstream release (Windows)](https://github.com/omriharel/deej/releases/latest) | [Linux: build the AppImage](#linux-appimage) | [Video demonstration](https://youtu.be/VoByJ4USMr8) | [Build video by Tech Always](https://youtu.be/x2yXbFiiAeI)**
 
 ![deej](assets/build-3d-annotated.png)
 
@@ -81,7 +81,7 @@ deej is written in Go and [distributed](https://github.com/omriharel/deej/releas
 
 ## Slider mapping (configuration)
 
-deej uses a simple YAML-formatted configuration file named [`config.yaml`](./config.yaml), placed alongside the deej executable (or rather, in deej's working directory). When using the [Linux AppImage](#linux-appimage), the config lives in `~/.config/deej/config.yaml` instead - a default one is created on first launch.
+deej uses a simple YAML-formatted configuration file named [`config.yaml`](./config.yaml), placed alongside the deej executable (or rather, in deej's working directory). When using the [Linux AppImage](#linux-appimage), the config lives in `$XDG_CONFIG_HOME/deej/config.yaml` instead (normally `~/.config/deej/config.yaml`) - a default one is created on first launch.
 
 The config file determines which applications (and devices) are mapped to which sliders, and which parameters to use for the connection to the Arduino board, as well as other user preferences.
 
@@ -203,10 +203,10 @@ With many different 3D-printed designs being added to our [community showcase](.
 
 ### Download and installation
 
-- Head over to the [releases page](https://github.com/omriharel/deej/releases) and download the [latest version](https://github.com/omriharel/deej/releases/latest)'s executable and configuration file (`deej.exe` and `config.yaml`)
+- On Windows, head over to the original project's [releases page](https://github.com/omriharel/deej/releases) and download the [latest version](https://github.com/omriharel/deej/releases/latest)'s executable and configuration file (`deej.exe` and `config.yaml`). Note that these are upstream builds, without this fork's changes - this fork doesn't publish releases yet
 - Place them in the same directory anywhere on your machine
 - (Optional, on Windows) Create a shortcut to `deej.exe` and copy it to `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup` to have deej run on boot
-- On Linux, there are no pre-built releases yet - build the [AppImage](#linux-appimage) yourself, it only takes a minute
+- On Linux, there are no pre-built releases - build the [AppImage](#linux-appimage) yourself, it only takes a minute
 
 ### Linux (AppImage)
 
@@ -214,7 +214,7 @@ The AppImage is a single self-contained file: it bundles a static deej binary an
 
 **Prerequisites:** [Go](https://go.dev/dl/) 1.26 or newer, `git`, and [appimagetool](https://github.com/AppImage/appimagetool/releases) (in your `PATH`, or pointed to by `APPIMAGETOOL=/path/to/appimagetool`).
 
-**Build** (from the repository root):
+**Build** (clone the repository, then build from its root):
 
 ```sh
 git clone https://github.com/MarcoKnabe/deej_MKedit.git deej
@@ -222,7 +222,7 @@ cd deej
 pkg/deej/scripts/linux/build-appimage.sh
 ```
 
-This creates `deej-x86_64.AppImage` in the repository root. You can run it directly - it uses `~/.config/deej/` for `config.yaml` and its `logs/` (override with the `DEEJ_CONFIG_DIR` environment variable) and creates a default config on first launch. Edit that config to map your sliders and set `com_port`.
+If you already have a checkout, skip the first two lines and run the build script from its root. This creates `deej-x86_64.AppImage` in the repository root. You can run it directly - it uses `$XDG_CONFIG_HOME/deej/` (normally `~/.config/deej/`) for `config.yaml` and its `logs/` (override with the `DEEJ_CONFIG_DIR` environment variable) and creates a default config on first launch. Edit that config to map your sliders and set `com_port`.
 
 **Install** (optional, recommended):
 
@@ -230,9 +230,11 @@ This creates `deej-x86_64.AppImage` in the repository root. You can run it direc
 pkg/deej/scripts/linux/install-appimage.sh
 ```
 
-This copies the AppImage to `~/Applications/deej.AppImage` (override with `DEEJ_INSTALL_DIR`), adds deej to your app menu, and **starts deej automatically when you log in** (an XDG autostart entry in `~/.config/autostart/deej.desktop`, which you can also toggle in your desktop's autostart settings). Use `--no-autostart` to skip the autostart entry, or to remove it again. After rebuilding, re-run the install script to update the installed copy.
+This copies the AppImage to `~/Applications/deej.AppImage` (override with `DEEJ_INSTALL_DIR`), adds deej to your app menu, and **starts deej automatically when you log in** (an XDG autostart entry in `$XDG_CONFIG_HOME/autostart/deej.desktop`, normally `~/.config/autostart/deej.desktop`). After rebuilding, re-run the install script to update the installed copy.
 
-**Troubleshooting:** deej writes a log to `~/.config/deej/logs/deej-latest-run.log`. If deej can't open the serial port it shows a notification explaining why and quits - see the serial port permission notes under [requirements](#linux).
+Autostart is enabled on the first install. Later runs keep your choice: if you disabled or removed deej in your desktop's autostart settings, it stays that way. To change it from the command line, pass `--autostart` to enable it or `--no-autostart` to disable it.
+
+**Troubleshooting:** deej writes a log to `$XDG_CONFIG_HOME/deej/logs/deej-latest-run.log` (normally `~/.config/deej/logs/`). If the serial port is missing, not accessible, or in use by another program, deej shows a notification explaining why and quits - see the serial port permission notes under [requirements](#linux). Other connection problems (e.g. `com_port` pointing at a device that isn't a serial port) don't show a notification: deej keeps running in the tray, but the sliders do nothing - check the log for `Failed to open serial connection`.
 
 ### Building from source
 
@@ -244,7 +246,15 @@ If you'd rather not download a compiled executable, or want to extend deej or mo
 
 > Windows builds haven't been tested in this fork yet.
 
-Like other Go packages, you can also use the `go get` tool: `go get -u github.com/omriharel/deej`. Please note that the package code now resides in the `pkg/deej` directory, and needs to be imported from there if used inside another project.
+To build a plain binary from a fresh clone:
+
+```sh
+git clone https://github.com/MarcoKnabe/deej_MKedit.git deej
+cd deej
+pkg/deej/scripts/linux/build-release.sh
+```
+
+Please note that the package code resides in the `pkg/deej` directory, and its Go module path is still `github.com/omriharel/deej` (unchanged from the original project).
 
 If you need any help with this, please [join our Discord server](https://discord.gg/nf88NJu).
 
