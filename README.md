@@ -8,6 +8,13 @@ deej is an **open-source hardware volume mixer** for Windows and Linux PCs. It l
 
 > **_New:_** [work-in-progress deej FAQ](./docs/faq/faq.md)!
 
+> **About this fork:** the [original deej project](https://github.com/omriharel/deej) is no longer maintained. This fork keeps it working on modern Linux desktops:
+> - a self-contained [AppImage](#linux-appimage) with an install script (app menu entry + autostart)
+> - no GTK/appindicator/webkit dependencies anymore - the tray icon talks to the desktop directly over D-Bus
+> - `deej.current` (control the focused app) works on Linux with KDE Plasma (including Wayland)
+> - clear notifications for serial port problems (missing port, no permission, port in use)
+> - all dependencies updated to their latest versions
+
 deej consists of a [lightweight desktop client](#features) written in Go, and an Arduino-based hardware setup that's simple and cheap to build. [**Check out some versions built by members of our community!**](./community.md)
 
 **[Download the latest release](https://github.com/omriharel/deej/releases/latest) | [Video demonstration](https://youtu.be/VoByJ4USMr8) | [Build video by Tech Always](https://youtu.be/x2yXbFiiAeI)**
@@ -33,6 +40,7 @@ deej consists of a [lightweight desktop client](#features) written in Go, and an
 - [How to run](#how-to-run)
   - [Requirements](#requirements)
   - [Download and installation](#download-and-installation)
+  - [Linux (AppImage)](#linux-appimage)
   - [Building from source](#building-from-source)
 - [Community](#community)
 - [License](#license)
@@ -46,7 +54,7 @@ deej is written in Go and [distributed](https://github.com/omriharel/deej/releas
   - Bind the master channel
   - Bind "system sounds" (on Windows)
   - Bind specific audio devices by name (on Windows)
-  - Bind currently active app (on Windows)
+  - Bind currently active app (on Windows, and on Linux with KDE Plasma)
   - Bind all other unassigned apps
 - Control your microphone's input level
 - Lightweight desktop client, consuming around 10MB of memory
@@ -73,7 +81,7 @@ deej is written in Go and [distributed](https://github.com/omriharel/deej/releas
 
 ## Slider mapping (configuration)
 
-deej uses a simple YAML-formatted configuration file named [`config.yaml`](./config.yaml), placed alongside the deej executable.
+deej uses a simple YAML-formatted configuration file named [`config.yaml`](./config.yaml), placed alongside the deej executable (or rather, in deej's working directory). When using the [Linux AppImage](#linux-appimage), the config lives in `~/.config/deej/config.yaml` instead - a default one is created on first launch.
 
 The config file determines which applications (and devices) are mapped to which sliders, and which parameters to use for the connection to the Arduino board, as well as other user preferences.
 
@@ -106,11 +114,13 @@ noise_reduction: default
 - `master` is a special option to control the master volume of the system _(uses the default playback device)_
 - `mic` is a special option to control your microphone's input level _(uses the default recording device)_
 - `deej.unmapped` is a special option to control all apps that aren't bound to any slider ("everything else")
-- On Windows, `deej.current` is a special option to control whichever app is currently in focus
+- `deej.current` is a special option to control whichever app is currently in focus. This works on Windows, and on Linux under KDE Plasma (including Wayland), where deej loads a small KWin script to learn which window is focused
 - On Windows, you can specify a device's full name, i.e. `Speakers (Realtek High Definition Audio)`, to bind that device's level to a slider. This doesn't conflict with the default `master` and `mic` options, and works for both input and output devices.
   - Be sure to use the full device name, as seen in the menu that comes up when left-clicking the speaker icon in the tray menu
 - `system` is a special option on Windows to control the "System sounds" volume in the Windows mixer
 - All names are case-**in**sensitive, meaning both `chrome.exe` and `CHROME.exe` will work
+- On Linux, app names have no `.exe` suffix and match the binary name of the app's audio stream (e.g. `firefox`, `zen`, `discord`). To find them, play some audio in the app and look for `application.process.binary` in the output of `pactl list sink-inputs`
+- On Linux, `com_port` is a device path such as `/dev/ttyACM0` or `/dev/ttyUSB0`. Prefer the stable path under `/dev/serial/by-id/` (see `ls -l /dev/serial/by-id/`), since the `ttyACM` numbers can change when other USB serial devices are connected
 - You can create groups of process names (using a list) to either:
     - control more than one app with a single slider
     - choose whichever process in the group that's currently running (i.e. to have one slider control any game you're playing)
@@ -173,17 +183,66 @@ With many different 3D-printed designs being added to our [community showcase](.
 
 #### Linux
 
-- Install `libgtk-3-dev`, `libappindicator3-dev` and `libwebkit2gtk-4.0-dev` for system tray support. Pre-built Linux binaries aren't currently released, so you'll need to [build from source](#building-from-source). If there's demand for pre-built binaries, please [let me know](https://discord.gg/nf88NJu)!
+- No extra libraries are needed. Build the [AppImage](#linux-appimage) (or a plain binary, see [building from source](#building-from-source))
+- PulseAudio or PipeWire (with `pipewire-pulse`, the default on most current distros)
+- A desktop with StatusNotifierItem tray support for the tray icon (e.g. KDE Plasma; GNOME needs the [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/))
+- Permission to access the Arduino's serial port. The device usually belongs to the `uucp` group (Arch-based distros) or `dialout` group (Debian/Ubuntu/Fedora) - check with `ls -lL /dev/ttyACM0`. Either add yourself to that group and log out and back in:
+
+  ```sh
+  sudo usermod -aG uucp $USER    # or: dialout
+  ```
+
+  or grant access to the active desktop user with a udev rule, which takes effect without logging out. Replace the vendor/product IDs with your board's (see `lsusb`; `2341:8036` is an Arduino Leonardo). The file name must sort before `73-seat-late.rules`, otherwise the `uaccess` tag has no effect:
+
+  ```sh
+  echo 'SUBSYSTEM=="tty", ATTRS{idVendor}=="2341", ATTRS{idProduct}=="8036", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-deej-arduino.rules
+  sudo udevadm control --reload && sudo udevadm trigger
+  ```
+
+- `deej.current` requires KDE Plasma (tested on Plasma 6); on other desktops it's ignored
 
 ### Download and installation
 
 - Head over to the [releases page](https://github.com/omriharel/deej/releases) and download the [latest version](https://github.com/omriharel/deej/releases/latest)'s executable and configuration file (`deej.exe` and `config.yaml`)
 - Place them in the same directory anywhere on your machine
 - (Optional, on Windows) Create a shortcut to `deej.exe` and copy it to `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup` to have deej run on boot
+- On Linux, there are no pre-built releases yet - build the [AppImage](#linux-appimage) yourself, it only takes a minute
+
+### Linux (AppImage)
+
+The AppImage is a single self-contained file: it bundles a static deej binary and runs on any x86_64 distro without installing dependencies.
+
+**Prerequisites:** [Go](https://go.dev/dl/) 1.26 or newer, `git`, and [appimagetool](https://github.com/AppImage/appimagetool/releases) (in your `PATH`, or pointed to by `APPIMAGETOOL=/path/to/appimagetool`).
+
+**Build** (from the repository root):
+
+```sh
+git clone https://github.com/MarcoKnabe/deej_MKedit.git deej
+cd deej
+pkg/deej/scripts/linux/build-appimage.sh
+```
+
+This creates `deej-x86_64.AppImage` in the repository root. You can run it directly - it uses `~/.config/deej/` for `config.yaml` and its `logs/` (override with the `DEEJ_CONFIG_DIR` environment variable) and creates a default config on first launch. Edit that config to map your sliders and set `com_port`.
+
+**Install** (optional, recommended):
+
+```sh
+pkg/deej/scripts/linux/install-appimage.sh
+```
+
+This copies the AppImage to `~/Applications/deej.AppImage` (override with `DEEJ_INSTALL_DIR`), adds deej to your app menu, and **starts deej automatically when you log in** (an XDG autostart entry in `~/.config/autostart/deej.desktop`, which you can also toggle in your desktop's autostart settings). Use `--no-autostart` to skip the autostart entry, or to remove it again. After rebuilding, re-run the install script to update the installed copy.
+
+**Troubleshooting:** deej writes a log to `~/.config/deej/logs/deej-latest-run.log`. If deej can't open the serial port it shows a notification explaining why and quits - see the serial port permission notes under [requirements](#linux).
 
 ### Building from source
 
-If you'd rather not download a compiled executable, or want to extend deej or modify it to your needs, feel free to clone the repository and build it yourself. All you need is a Go 1.14 (or above) environment on your machine. If you go this route, make sure to check out the [developer scripts](./pkg/deej/scripts).
+If you'd rather not download a compiled executable, or want to extend deej or modify it to your needs, feel free to clone the repository and build it yourself. All you need is a Go 1.26 (or above) environment on your machine. If you go this route, make sure to check out the [developer scripts](./pkg/deej/scripts):
+
+- `pkg/deej/scripts/linux/build-dev.sh` / `build-release.sh` build a plain `deej-dev` / `deej-release` binary. It reads `config.yaml` from the directory you start it in
+- `pkg/deej/scripts/linux/build-appimage.sh` and `install-appimage.sh` build and install the [AppImage](#linux-appimage)
+- On Linux, deej is pure Go, so it builds with `CGO_ENABLED=0` and needs no C libraries or headers
+
+> Windows builds haven't been tested in this fork yet.
 
 Like other Go packages, you can also use the `go get` tool: `go get -u github.com/omriharel/deej`. Please note that the package code now resides in the `pkg/deej` directory, and needs to be imported from there if used inside another project.
 
