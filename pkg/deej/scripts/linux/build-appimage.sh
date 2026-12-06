@@ -45,6 +45,9 @@ ln -sf deej.png "$APPDIR/.DirIcon"
 
 OUTPUT="$ROOT/deej-$ARCH.AppImage"
 echo "Packaging $OUTPUT..."
-ARCH="$ARCH" VERSION="$VERSION_TAG" "$TOOL" --appimage-extract-and-run --no-appstream "$APPDIR" "$OUTPUT"
+
+# build to a temp file and rename it into place, so a running copy of the old AppImage isn't overwritten in place
+ARCH="$ARCH" VERSION="$VERSION_TAG" "$TOOL" --appimage-extract-and-run --no-appstream "$APPDIR" "$OUTPUT.tmp"
+mv -f "$OUTPUT.tmp" "$OUTPUT"
 
 echo 'Done.'
