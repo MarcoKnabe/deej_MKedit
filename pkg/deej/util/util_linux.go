@@ -23,6 +23,9 @@ const (
 	kwinScriptingIface   = "org.kde.kwin.Scripting"
 	kwinScriptPluginName = "deej-active-window"
 
+	// well-known bus name owned by the running deej instance. it doubles as a single-instance guard for the
+	// KWin script: whoever owns this name owns the (single, fixed-name) script
+	trackerBusName    = "io.github.omriharel.deej"
 	trackerObjectPath = "/ActiveWindow"
 	trackerIface      = "io.github.omriharel.deej.ActiveWindow"
 
@@ -115,8 +118,20 @@ func startActiveWindowTracker() (*activeWindowTracker, error) {
 		return nil, fmt.Errorf("export tracker object: %w", err)
 	}
 
-	// write the KWin script, pointing it at our unique bus name
-	script := fmt.Sprintf(kwinScriptTemplate, conn.Names()[0], trackerObjectPath, trackerIface)
+	// claim our bus name. if another deej instance holds it, leave its KWin script alone
+	reply, err := conn.RequestName(trackerBusName, dbus.NameFlagDoNotQueue)
+	if err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("request bus name: %w", err)
+	}
+
+	if reply != dbus.RequestNameReplyPrimaryOwner {
+		conn.Close()
+		return nil, errors.New("another deej instance is already running")
+	}
+
+	// write the KWin script, pointing it at our bus name
+	script := fmt.Sprintf(kwinScriptTemplate, trackerBusName, trackerObjectPath, trackerIface)
 
 	runtimeDir := os.Getenv("XDG_RUNTIME_DIR")
 	if runtimeDir == "" {
@@ -131,7 +146,7 @@ func startActiveWindowTracker() (*activeWindowTracker, error) {
 
 	scripting := conn.Object(kwinService, kwinScriptingPath)
 
-	// unload any leftover instance (e.g. from a previous deej run that didn't exit cleanly)
+	// we own the bus name, so any loaded script is a leftover from a deej run that didn't exit cleanly
 	var unloaded bool
 	_ = scripting.Call(kwinScriptingIface+".unloadScript", 0, kwinScriptPluginName).Store(&unloaded)
 
