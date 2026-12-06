@@ -94,3 +94,5 @@ func getCurrentWindowProcessNames() ([]string, error) {
 	lastGetCurrentWindowResult = result
 	return result, nil
 }
+
+func stopCurrentWindowTracking() {}

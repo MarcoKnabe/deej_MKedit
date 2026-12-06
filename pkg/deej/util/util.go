@@ -47,9 +47,14 @@ func SetupCloseHandler() chan os.Signal {
 
 // GetCurrentWindowProcessNames returns the process names (including extension, if applicable)
 // of the current foreground window. This includes child processes belonging to the window.
-// This is currently only implemented for Windows
+// This is implemented for Windows, and for Linux under KDE Plasma (via a KWin script)
 func GetCurrentWindowProcessNames() ([]string, error) {
 	return getCurrentWindowProcessNames()
+}
+
+// StopCurrentWindowTracking releases any resources used to track the current foreground window
+func StopCurrentWindowTracking() {
+	stopCurrentWindowTracking()
 }
 
 // OpenExternal spawns a detached window with the provided command and argument

@@ -34,7 +34,7 @@ const (
 	// this prefix identifies those targets to ensure they don't contradict with another similarly-named process
 	specialTargetTransformPrefix = "deej."
 
-	// targets the currently active window (Windows-only, experimental)
+	// targets the currently active window (Windows, and KDE Plasma on Linux; experimental)
 	specialTargetCurrentWindow = "current"
 
 	// targets all currently unmapped sessions (experimental)
@@ -81,6 +81,11 @@ func (m *sessionMap) initialize() error {
 
 	m.setupOnConfigReload()
 	m.setupOnSliderMove()
+
+	// warm up current-window tracking (on linux this starts listening for window focus changes)
+	if _, err := util.GetCurrentWindowProcessNames(); err != nil {
+		m.logger.Infow("Current window tracking unavailable, 'deej.current' targets won't work", "error", err)
+	}
 
 	return nil
 }
