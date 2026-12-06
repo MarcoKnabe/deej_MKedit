@@ -26,6 +26,9 @@ func NewToastNotifier(logger *zap.SugaredLogger) (*ToastNotifier, error) {
 	logger = logger.Named("notifier")
 	tn := &ToastNotifier{logger: logger}
 
+	// shown as the notification's source app
+	beeep.AppName = "deej"
+
 	logger.Debug("Created toast notifier instance")
 
 	return tn, nil
